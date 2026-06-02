@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học liệu Tương tác: Bài 8 - Mô tả sóng</title>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: { typeset: false }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        .animate-fade-in { animation: fadeIn 0.35s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        [v-cloak] { display: none; }
+        body { overflow-x: hidden; }
+        .math-box mjx-container { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+        .safe-wrap { overflow-wrap: anywhere; word-break: normal; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+
+<body class="bg-slate-50 p-4 md:p-8 font-sans min-h-screen text-gray-800">
+    <div id="app" v-cloak class="max-w-6xl mx-auto bg-white rounded-xl shadow-xl overflow-hidden p-6 md:p-8 border border-slate-100">
+        <h1 class="text-2xl md:text-3xl font-extrabold text-center text-blue-700 mb-2 uppercase tracking-wide safe-wrap">
+            BÀI 8: MÔ TẢ SÓNG
+        </h1>
+        <p class="text-center text-gray-500 mb-8 font-medium safe-wrap">
+            Chương II: Sóng — Vật lí 11 Kết nối tri thức với cuộc sống
+        </p>
+
+        <div class="flex flex-wrap border-b-2 border-blue-200 mb-6 gap-1 bg-slate-50 rounded-t-lg">
+            <button v-for="tab in tabs" :key="tab.id" @click="switchTab(tab.id)"
+                :class="['px-4 md:px-6 py-3 md:py-4 font-bold text-sm md:text-base transition-all duration-300 rounded-t-lg',
+                         currentTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'text-gray-600 hover:bg-blue-100 hover:text-blue-800']">
+                {{ tab.name }}
+            </button>
+        </div>
+
+        <div class="min-h-[500px]">
+            <!-- TAB 1 -->
+            <div v-show="currentTab === 'tab1'" class="animate-fade-in">
+                <h2 class="text-xl md:text-2xl font-bold mb-4 text-blue-800 border-l-4 border-blue-600 pl-3 safe-wrap">
+                    Khởi động: Kéo thả đại lượng đặc trưng của sóng
+                </h2>
+                <p class="mb-6 text-gray-700 text-base bg-blue-50 p-4 rounded-lg border border-blue-100 leading-relaxed safe-wrap">
+                    <b>Nhiệm vụ:</b> Kéo từng thẻ đại lượng vào đúng nhóm. Nếu thả sai, thẻ sẽ tự quay về kho và xuất hiện phản hồi định hướng.
+                </p>
+
+                <div v-if="dragFeedback" :class="['mb-5 p-4 rounded-lg border-l-4 font-medium animate-fade-in safe-wrap', dragFeedback.type === 'success' ? 'bg-green-50 border-green-500 text-green-900' : 'bg-orange-50 border-orange-500 text-orange-900']">
+                    {{ dragFeedback.message }}
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 bg-amber-50 p-5 rounded-xl border border-amber-200 shadow-inner"
+                         @dragover.prevent @drop="onDrop($event, 'bank')">
+                        <h3 class="font-bold text-xl border-b-2 border-amber-200 pb-2 mb-4 text-amber-700">
+                            Kho thẻ đại lượng
+                        </h3>
+                        <div class="flex flex-col gap-3 min-h-[240px]">
+                            <div v-if="bankItems.length === 0" class="text-amber-600 font-bold text-center mt-8">
+                                Đã phân loại hết thẻ! 🎉
+                            </div>
+                            <div v-for="item in bankItems" :key="item.id"
+                                 draggable="true" @dragstart="onDragStart($event, item, 'bank')"
+                                 class="p-4 bg-white shadow-md rounded-lg border-l-4 border-orange-500 cursor-grab hover:bg-orange-100 font-semibold text-base transition-colors safe-wrap">
+                                <span v-html="item.html"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div v-for="zone in conceptZones" :key="zone.id"
+                             :class="['p-4 rounded-xl border-2 transition-colors duration-300', getZoneColor(zone)]">
+                            <h3 class="font-bold text-lg mb-3 text-gray-800 safe-wrap" v-html="zone.title"></h3>
+                            <p class="text-sm text-slate-600 mb-3 leading-relaxed safe-wrap">{{ zone.hint }}</p>
+
+                            <div class="min-h-[230px] bg-white/80 rounded-lg border-dashed border-2 border-gray-300 p-3 flex flex-col gap-2 shadow-inner"
+                                 @dragover.prevent @drop="onDrop($event, zone.id)">
+                                <div v-if="zone.items.length === 0" class="text-gray-400 text-center italic text-sm py-8">
+                                    Kéo thẻ đúng nhóm và thả vào đây...
+                                </div>
+                                <div v-for="item in zone.items" :key="item.id"
+                                     draggable="true" @dragstart="onDragStart($event, item, zone.id)"
+                                     class="p-3 bg-green-50 shadow-sm rounded-lg border border-green-200 border-l-4 border-l-green-500 cursor-grab font-semibold text-green-900 flex items-start justify-between gap-3 safe-wrap">
+                                    <span v-html="item.html"></span>
+                                    <span class="text-green-600 font-bold shrink-0">✔</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2 -->
+            <div v-show="currentTab === 'tab2'" class="animate-fade-in text-base md:text-lg text-gray-800 leading-relaxed space-y-6">
+                <h2 class="text-xl md:text-2xl font-bold text-blue-800 border-l-4 border-blue-600 pl-3 safe-wrap">
+                    Lý thuyết trọng tâm
+                </h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-blue-50 p-5 rounded-xl border border-blue-200 shadow-sm">
+                        <h3 class="text-lg md:text-xl font-bold text-blue-700 mb-2">1. Sóng cơ truyền gì?</h3>
+                        <p class="mb-3 safe-wrap">Sóng cơ là những biến dạng cơ lan truyền trong một môi trường đàn hồi.</p>
+                        <p class="safe-wrap">Khi sóng lan truyền, phần tử môi trường chỉ dao động quanh vị trí cân bằng; trạng thái dao động và năng lượng sóng mới lan truyền đi xa.</p>
+                    </div>
+
+                    <div class="bg-indigo-50 p-5 rounded-xl border border-indigo-200 shadow-sm">
+                        <h3 class="text-lg md:text-xl font-bold text-indigo-700 mb-2">2. Đọc đồ thị $(u - x)$</h3>
+                        <p class="mb-3 safe-wrap">Đồ thị $(u - x)$ biểu diễn li độ $u$ của các phần tử môi trường theo vị trí $x$ tại một thời điểm xác định.</p>
+                        <ul class="list-disc pl-6 space-y-2">
+                            <li><b>Biên độ $A$:</b> độ lệch lớn nhất khỏi vị trí cân bằng.</li>
+                            <li><b>Bước sóng $\lambda$:</b> khoảng cách giữa hai đỉnh sóng liên tiếp, hoặc hai phần tử gần nhất dao động cùng pha.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="text-lg md:text-xl font-bold text-slate-700 mb-2">3. Đại lượng thời gian và lan truyền</h3>
+                        <ul class="list-disc pl-6 space-y-2">
+                            <li><b>Chu kì $T$:</b> thời gian để dao động lặp lại một lần.</li>
+                            <li><b>Tần số $f$:</b> số dao động trong một giây, $f = \frac{1}{T}$.</li>
+                            <li><b>Tốc độ truyền sóng $v$:</b> tốc độ lan truyền biến dạng, phụ thuộc vào môi trường truyền sóng.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-purple-50 p-5 rounded-xl border border-purple-200 shadow-sm">
+                        <h3 class="text-lg md:text-xl font-bold text-purple-700 mb-3">4. Khung công thức vàng</h3>
+                        <div v-pre class="math-box text-center my-3 bg-white p-4 rounded-lg shadow-sm border border-purple-100 text-xl md:text-2xl font-semibold text-purple-900">
+                            $$\lambda = v \cdot T = \frac{v}{f}$$
+                        </div>
+                        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-3 text-sm text-yellow-900 rounded safe-wrap">
+                            <b>Lỗi dễ nhầm:</b> Không đọc chu kì $T$ trên đồ thị $(u - x)$. Trục ngang của đồ thị này là vị trí $x$, nên khoảng cách lặp lại là bước sóng $\lambda$.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3 -->
+            <div v-show="currentTab === 'tab3'" class="animate-fade-in">
+                <h2 class="text-xl md:text-2xl font-bold mb-2 text-blue-800 border-l-4 border-blue-600 pl-3 safe-wrap">
+                    Mô phỏng Real-time: Đồ thị sóng hình sin $(u - x)$
+                </h2>
+                <p class="mb-6 text-gray-700 text-base leading-relaxed safe-wrap">
+                    Kéo các thanh trượt bên trái. Đồ thị cập nhật trực tiếp trên cùng canvas, không hủy canvas và không cần chuyển tab qua lại.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 bg-slate-50 p-6 rounded-xl border border-slate-300 shadow-sm flex flex-col justify-center">
+                        <h3 class="font-bold text-xl mb-6 text-gray-800 border-b pb-2">Thông số sóng</h3>
+
+                        <div class="mb-7">
+                            <label class="flex justify-between gap-3 font-bold text-base mb-2 text-blue-700">
+                                <span>Biên độ ($A$)</span>
+                                <span class="shrink-0">{{ simAmplitude }} cm</span>
+                            </label>
+                            <input type="range" v-model.number="simAmplitude" @input="updateWaveChart" min="2" max="10" step="0.5" class="w-full h-3 bg-blue-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                            <span class="text-xs text-slate-500 italic mt-1 block">Điều khiển độ cao cực đại của đỉnh sóng.</span>
+                        </div>
+
+                        <div class="mb-7">
+                            <label class="flex justify-between gap-3 font-bold text-base mb-2 text-teal-700">
+                                <span>Bước sóng ($\lambda$)</span>
+                                <span class="shrink-0">{{ simWavelength }} cm</span>
+                            </label>
+                            <input type="range" v-model.number="simWavelength" @input="updateWaveChart" min="20" max="100" step="5" class="w-full h-3 bg-teal-200 rounded-lg appearance-none cursor-pointer accent-teal-600">
+                            <span class="text-xs text-slate-500 italic mt-1 block">Điều khiển độ giãn/nén của chu kì không gian.</span>
+                        </div>
+
+                        <div class="mb-7">
+                            <label class="flex justify-between gap-3 font-bold text-base mb-2 text-orange-600">
+                                <span>Tần số nguồn ($f$)</span>
+                                <span class="shrink-0">{{ simFrequency }} Hz</span>
+                            </label>
+                            <input type="range" v-model.number="simFrequency" @input="updateWaveChart" min="1" max="5" step="0.5" class="w-full h-3 bg-orange-200 rounded-lg appearance-none cursor-pointer accent-orange-500">
+                            <span class="text-xs text-slate-500 italic mt-1 block">Điều khiển nhịp dao động nguồn và giá trị $v = \lambda f$.</span>
+                        </div>
+
+                        <div class="bg-blue-100 p-4 rounded-lg border border-blue-300 text-sm font-medium text-blue-900 shadow-inner safe-wrap">
+                            <p>📌 <b>Thông số tức thời</b></p>
+                            <div class="mt-2 flex justify-between gap-3"><span>Tốc độ truyền sóng:</span><b>{{ calculatedSpeed }} m/s</b></div>
+                            <div class="mt-1 flex justify-between gap-3"><span>Chu kì:</span><b>{{ calculatedPeriod }} s</b></div>
+                            <div class="mt-1 flex justify-between gap-3"><span>Snapshot mô phỏng:</span><b>{{ snapshotTime }} s</b></div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-gray-200 shadow-md">
+                        <div class="relative w-full h-[360px] md:h-[420px]">
+                            <canvas id="waveChartCanvas"></canvas>
+                        </div>
+                        <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-gray-700 leading-relaxed safe-wrap">
+                            Đường xanh là đồ thị $u(x)$ tại một thời điểm. Chấm đỏ đánh dấu đỉnh sóng; đoạn gạch dọc biểu diễn biên độ $A$; mũi tên ngang biểu diễn bước sóng $\lambda$.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4 -->
+            <div v-show="currentTab === 'tab4'" class="animate-fade-in">
+                <h2 class="text-xl md:text-2xl font-bold mb-4 text-blue-800 border-l-4 border-blue-600 pl-3 safe-wrap">
+                    Trắc nghiệm phản hồi 2x2
+                </h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div v-for="(q, qIndex) in quizData" :key="q.id" class="bg-white p-5 md:p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3 mb-4">
+                            <span class="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-bold rounded-full">Câu {{ qIndex + 1 }}</span>
+                            <span class="px-3 py-1 bg-purple-100 text-purple-800 text-xs font-bold rounded-full">{{ q.level }}</span>
+                        </div>
+
+                        <p class="text-base md:text-lg font-bold mb-4 text-slate-800 leading-snug safe-wrap" v-html="q.question"></p>
+
+                        <div class="flex flex-col gap-3">
+                            <button v-for="option in q.options" :key="option.id"
+                                    @click="selectOption(q, option)"
+                                    :class="['text-left p-4 border-2 rounded-lg cursor-pointer transition-all duration-200 text-base safe-wrap', getOptionClass(q, option)]">
+                                <span class="font-bold mr-3 bg-white px-2 py-1 rounded shadow-sm">{{ option.id }}</span>
+                                <span v-html="option.text"></span>
+                            </button>
+                        </div>
+
+                        <div v-if="q.selectedOption"
+                             :class="['mt-4 p-5 rounded-lg border-l-4 animate-fade-in text-base shadow-inner safe-wrap', q.selectedOption.isCorrect ? 'bg-green-50 border-green-500 text-green-900' : 'bg-orange-50 border-orange-500 text-orange-900']">
+                            <h4 class="font-bold mb-1">
+                                {{ q.selectedOption.isCorrect ? '🎉 Chính xác:' : '💡 Tháo gỡ ngộ nhận:' }}
+                            </h4>
+                            <p v-html="q.selectedOption.feedback"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const app = Vue.createApp({
+            data() {
+                return {
+                    tabs: [
+                        { id: 'tab1', name: '1. Khởi động' },
+                        { id: 'tab2', name: '2. Lý thuyết' },
+                        { id: 'tab3', name: '3. Mô phỏng' },
+                        { id: 'tab4', name: '4. Trắc nghiệm' }
+                    ],
+                    currentTab: 'tab1',
+
+                    draggedItem: null,
+                    sourceZone: null,
+                    dragFeedback: null,
+                    bankItems: [
+                        { id: 'card_A', html: 'Biên độ sóng ($A$)', correctZone: 'space_geometry' },
+                        { id: 'card_lambda', html: 'Bước sóng ($\\lambda$)', correctZone: 'space_geometry' },
+                        { id: 'card_T', html: 'Chu kì sóng ($T$)', correctZone: 'time_propagation' },
+                        { id: 'card_f', html: 'Tần số sóng ($f$)', correctZone: 'time_propagation' },
+                        { id: 'card_v', html: 'Tốc độ truyền sóng ($v$)', correctZone: 'time_propagation' }
+                    ],
+                    conceptZones: [
+                        {
+                            id: 'space_geometry',
+                            title: 'Đặc trưng <b>không gian / hình học</b>',
+                            hint: 'Liên quan trực tiếp đến độ cao và khoảng cách lặp lại trên đồ thị sóng.',
+                            items: []
+                        },
+                        {
+                            id: 'time_propagation',
+                            title: 'Đặc trưng <b>thời gian / lan truyền</b>',
+                            hint: 'Liên quan đến nhịp dao động, số lần dao động trong một giây và tốc độ truyền biến dạng.',
+                            items: []
+                        }
+                    ],
+
+                    simAmplitude: 5,
+                    simWavelength: 50,
+                    simFrequency: 2,
+                    snapshotTime: 0.20,
+                    myChart: null,
+
+                    quizData: [
+                        {
+                            id: 1,
+                            level: 'Đọc đồ thị',
+                            question: 'Một sóng hình sin có đồ thị li độ - khoảng cách $(u - x)$. Đỉnh sóng đạt $6\\text{ cm}$ trên trục li độ, và một chu kì không gian hoàn chỉnh dài $50\\text{ cm}$. Biên độ và bước sóng lần lượt là:',
+                            options: [
+                                { id: 'A', text: '$5\\text{ cm}$; $50\\text{ cm}$', isCorrect: false, feedback: '<b>Lỗi đọc biên độ:</b> Biên độ là độ lệch lớn nhất từ vị trí cân bằng đến đỉnh sóng; đề đã cho đỉnh sóng ở $6\\text{ cm}$, không phải $5\\text{ cm}$.' },
+                                { id: 'B', text: '$6\\text{ cm}$; $50\\text{ cm}$', isCorrect: true, feedback: '<b>Đúng bản chất:</b> $A = 6\\text{ cm}$ và $\\lambda = 50\\text{ cm}$ vì bước sóng là khoảng cách của một chu kì không gian hoàn chỉnh.' },
+                                { id: 'C', text: '$5\\text{ cm}$; $30\\text{ cm}$', isCorrect: false, feedback: '<b>Lỗi kép:</b> Cả biên độ và bước sóng đều không khớp dữ kiện. Cần đọc trực tiếp đỉnh sóng trên trục $u$ và độ dài chu kì trên trục $x$.' },
+                                { id: 'D', text: '$6\\text{ cm}$; $30\\text{ cm}$', isCorrect: false, feedback: '<b>Lỗi đọc bước sóng:</b> $30\\text{ cm}$ không phải độ dài của một chu kì sóng hoàn chỉnh. Bước sóng phải là $50\\text{ cm}$.' }
+                            ]
+                        },
+                        {
+                            id: 2,
+                            level: 'Thông hiểu',
+                            question: 'Trong thí nghiệm tạo sóng cơ trên mặt nước, nếu thay đổi tần số dao động của nguồn nhưng giữ nguyên môi trường truyền sóng, đại lượng nào sau đây không thay đổi?',
+                            options: [
+                                { id: 'A', text: 'Bước sóng ($\\lambda$)', isCorrect: false, feedback: '<b>Lỗi nhầm công thức:</b> Khi $f$ thay đổi mà $v$ do môi trường quyết định không đổi, bước sóng sẽ thay đổi theo $\\lambda = v/f$.' },
+                                { id: 'B', text: 'Chu kì sóng ($T$)', isCorrect: false, feedback: '<b>Lỗi quan hệ nghịch đảo:</b> $T = 1/f$, nên tần số nguồn thay đổi thì chu kì cũng thay đổi.' },
+                                { id: 'C', text: 'Tốc độ truyền sóng ($v$)', isCorrect: true, feedback: '<b>Chính xác:</b> Tốc độ truyền sóng phụ thuộc vào tính chất môi trường. Khi môi trường không đổi, $v$ không đổi.' },
+                                { id: 'D', text: 'Pha ban đầu của nguồn', isCorrect: false, feedback: '<b>Không đúng trọng tâm:</b> Pha ban đầu không phải đại lượng đặc trưng cần xét trong hệ thức $v = \\lambda f$ của bài này.' }
+                            ]
+                        },
+                        {
+                            id: 3,
+                            level: 'Vận dụng',
+                            question: 'Một con thuyền thực hiện $24$ dao động toàn phần trong $40\\text{ s}$. Ngọn sóng truyền từ thuyền đến bờ cách đó $10\\text{ m}$ mất $5\\text{ s}$. Bước sóng của sóng biển gần bằng:',
+                            options: [
+                                { id: 'A', text: '$1,20\\text{ m}$', isCorrect: false, feedback: '<b>Lỗi chọn phép chia sai:</b> Cần tính riêng chu kì $T = 40/24$ và tốc độ $v = 10/5$, sau đó dùng $\\lambda = vT$.' },
+                                { id: 'B', text: '$3,33\\text{ m}$', isCorrect: true, feedback: '<b>Đúng:</b> $T = 40/24 \\approx 1,67\\text{ s}$, $v = 10/5 = 2\\text{ m/s}$, nên $\\lambda = vT \\approx 3,34\\text{ m}$, gần $3,33\\text{ m}$.' },
+                                { id: 'C', text: '$0,83\\text{ m}$', isCorrect: false, feedback: '<b>Lỗi đảo công thức:</b> Bạn có thể đã lấy $v/T$. Công thức đúng là $\\lambda = vT$.' },
+                                { id: 'D', text: '$4,80\\text{ m}$', isCorrect: false, feedback: '<b>Lỗi tính toán:</b> Không được nhân trực tiếp số dao động với thời gian truyền tới bờ. Hãy tìm $T$ và $v$ trước.' }
+                            ]
+                        },
+                        {
+                            id: 4,
+                            level: 'Hiện tượng thực tế',
+                            question: 'Khi một sóng cơ lan truyền trên mặt nước, một miếng xốp nhỏ nổi trên mặt nước sẽ chuyển động như thế nào?',
+                            options: [
+                                { id: 'A', text: 'Bị sóng cuốn trôi tịnh tiến ra xa cùng phương truyền sóng.', isCorrect: false, feedback: '<b>Ngộ nhận vật chất truyền theo sóng:</b> Sóng truyền năng lượng và trạng thái dao động; phần tử môi trường không bị cuốn đi xa cùng sóng trong mô tả cơ bản.' },
+                                { id: 'B', text: 'Dao động lên xuống tại chỗ quanh vị trí cân bằng.', isCorrect: true, feedback: '<b>Đúng bản chất:</b> Miếng xốp dao động tại chỗ khi sóng đi qua; năng lượng truyền đi, còn phần tử môi trường không tịnh tiến theo sóng.' },
+                                { id: 'C', text: 'Chỉ chuyển động ngang đều theo chiều truyền sóng.', isCorrect: false, feedback: '<b>Lỗi mô tả chuyển động:</b> Chuyển động đều theo một chiều là chuyển động tịnh tiến, không phải dao động quanh vị trí cân bằng.' },
+                                { id: 'D', text: 'Luôn đứng yên vì sóng chỉ là hình vẽ trên mặt nước.', isCorrect: false, feedback: '<b>Lỗi phủ định hiện tượng:</b> Sóng cơ mang năng lượng, vì vậy phần tử môi trường hoặc vật nổi nhỏ sẽ dao động khi sóng truyền qua.' }
+                            ]
+                        }
+                    ]
+                };
+            },
+
+            computed: {
+                calculatedSpeed() {
+                    return ((this.simWavelength * this.simFrequency) / 100).toFixed(2);
+                },
+                calculatedPeriod() {
+                    return (1 / this.simFrequency).toFixed(2);
+                }
+            },
+
+            mounted() {
+                this.triggerMathJax();
+            },
+
+            beforeUnmount() {
+                if (this.myChart) {
+                    this.myChart.destroy();
+                    this.myChart = null;
+                }
+            },
+
+            methods: {
+                switchTab(tabId) {
+                    this.currentTab = tabId;
+
+                    if (tabId === 'tab3') {
+                        this.$nextTick(() => {
+                            if (!this.myChart) {
+                                this.initWaveChart();
+                            } else {
+                                this.myChart.resize();
+                                this.updateWaveChart();
+                            }
+                            this.triggerMathJax();
+                        });
+                    } else {
+                        this.triggerMathJax();
+                    }
+                },
+
+                triggerMathJax() {
+                    this.$nextTick(() => {
+                        if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                            MathJax.typesetPromise().catch((err) => console.log('MathJax Error:', err));
+                        }
+                    });
+                },
+
+                onDragStart(event, item, source) {
+                    this.draggedItem = item;
+                    this.sourceZone = source;
+                    event.dataTransfer.effectAllowed = 'move';
+                },
+
+                removeDraggedItemFromSource() {
+                    if (!this.draggedItem) return;
+                    if (this.sourceZone === 'bank') {
+                        this.bankItems = this.bankItems.filter(item => item.id !== this.draggedItem.id);
+                    } else {
+                        const zone = this.conceptZones.find(z => z.id === this.sourceZone);
+                        if (zone) zone.items = zone.items.filter(item => item.id !== this.draggedItem.id);
+                    }
+                },
+
+                returnItemToBank(item) {
+                    if (!this.bankItems.some(card => card.id === item.id)) {
+                        this.bankItems.push(item);
+                    }
+                },
+
+                onDrop(event, targetZone) {
+                    if (!this.draggedItem) return;
+                    const item = this.draggedItem;
+
+                    this.removeDraggedItemFromSource();
+
+                    if (targetZone === 'bank') {
+                        this.returnItemToBank(item);
+                        this.dragFeedback = { type: 'success', message: 'Đã đưa thẻ về kho để phân loại lại.' };
+                    } else if (item.correctZone === targetZone) {
+                        const zone = this.conceptZones.find(z => z.id === targetZone);
+                        if (zone && !zone.items.some(card => card.id === item.id)) zone.items.push(item);
+                        this.dragFeedback = { type: 'success', message: 'Đúng nhóm! Hãy tiếp tục phân loại các đại lượng còn lại.' };
+                    } else {
+                        this.returnItemToBank(item);
+                        this.dragFeedback = { type: 'error', message: 'Chưa đúng nhóm. Gợi ý: Biên độ và bước sóng thuộc nhóm không gian; chu kì, tần số và tốc độ thuộc nhóm thời gian/lan truyền.' };
+                    }
+
+                    this.draggedItem = null;
+                    this.sourceZone = null;
+                    this.triggerMathJax();
+                },
+
+                getZoneColor(zone) {
+                    if (zone.items.length === 0) return 'border-gray-300 bg-slate-50';
+                    const isAllCorrect = zone.items.every(item => item.correctZone === zone.id);
+                    return isAllCorrect ? 'bg-green-100 border-green-500 text-green-950' : 'bg-red-100 border-red-500 text-red-950';
+                },
+
+                selectOption(question, option) {
+                    question.selectedOption = option;
+                    this.triggerMathJax();
+                },
+
+                getOptionClass(question, option) {
+                    if (!question.selectedOption) return 'bg-slate-50 border-gray-200 hover:border-blue-400 hover:bg-blue-50';
+                    if (question.selectedOption.id === option.id) {
+                        return option.isCorrect ? 'bg-green-100 border-green-600 text-green-900 shadow-md font-medium' : 'bg-red-100 border-red-600 text-red-900 shadow-md font-medium';
+                    }
+                    if (option.isCorrect) return 'bg-green-50 border-green-300 text-green-800 font-medium';
+                    return 'bg-slate-50 border-gray-200 opacity-55';
+                },
+
+                generateWaveData() {
+                    const points = [];
+                    const A = Number(this.simAmplitude);
+                    const lambda = Number(this.simWavelength);
+                    const f = Number(this.simFrequency);
+                    const t = Number(this.snapshotTime);
+
+                    for (let x = 0; x <= 150; x += 1) {
+                        const y = A * Math.sin(2 * Math.PI * ((x / lambda) - f * t));
+                        points.push({ x, y: Number(y.toFixed(3)) });
+                    }
+                    return points;
+                },
+
+                getCrestInfo() {
+                    const A = Number(this.simAmplitude);
+                    const lambda = Number(this.simWavelength);
+                    const f = Number(this.simFrequency);
+                    const t = Number(this.snapshotTime);
+                    const xMax = 150;
+
+                    let k = Math.ceil(f * t - 0.25);
+                    let crestX = lambda * (0.25 + f * t + k);
+                    while (crestX < 0) crestX += lambda;
+                    while (crestX > xMax && crestX - lambda >= 0) crestX -= lambda;
+
+                    let lambdaStart = crestX;
+                    let lambdaEnd = crestX + lambda;
+                    if (lambdaEnd > xMax && crestX - lambda >= 0) {
+                        lambdaStart = crestX - lambda;
+                        lambdaEnd = crestX;
+                    }
+
+                    return {
+                        x: crestX,
+                        y: A,
+                        lambdaStart,
+                        lambdaEnd,
+                        canDrawLambda: lambdaStart >= 0 && lambdaEnd <= xMax,
+                        amplitude: A,
+                        wavelength: lambda
+                    };
+                },
+
+                initWaveChart() {
+                    if (typeof Chart === 'undefined') return;
+                    const canvas = document.getElementById('waveChartCanvas');
+                    if (!canvas) return;
+
+                    const ctx = canvas.getContext('2d');
+                    const vm = this;
+
+                    const waveGuidePlugin = {
+                        id: 'waveGuidePlugin',
+                        afterDatasetsDraw(chart) {
+                            const xScale = chart.scales.x;
+                            const yScale = chart.scales.y;
+                            const area = chart.chartArea;
+                            if (!xScale || !yScale || !area) return;
+
+                            const guide = vm.getCrestInfo();
+                            const crestXPx = xScale.getPixelForValue(guide.x);
+                            const crestYPx = yScale.getPixelForValue(guide.amplitude);
+                            const zeroYPx = yScale.getPixelForValue(0);
+                            const ctx = chart.ctx;
+
+                            ctx.save();
+                            ctx.lineWidth = 2;
+                            ctx.font = 'bold 12px Arial, sans-serif';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+
+                            if (crestXPx >= area.left && crestXPx <= area.right) {
+                                ctx.setLineDash([6, 4]);
+                                ctx.strokeStyle = '#1d4ed8';
+                                ctx.fillStyle = '#1d4ed8';
+                                ctx.beginPath();
+                                ctx.moveTo(crestXPx, zeroYPx);
+                                ctx.lineTo(crestXPx, crestYPx);
+                                ctx.stroke();
+                                ctx.setLineDash([]);
+                                const labelX = Math.min(Math.max(crestXPx + 44, area.left + 42), area.right - 42);
+                                ctx.fillText('A = ' + guide.amplitude + ' cm', labelX, (crestYPx + zeroYPx) / 2);
+                            }
+
+                            if (guide.canDrawLambda) {
+                                const x1 = xScale.getPixelForValue(guide.lambdaStart);
+                                const x2 = xScale.getPixelForValue(guide.lambdaEnd);
+                                const yArrow = yScale.getPixelForValue(Math.min(guide.amplitude + 1.5, 11));
+                                ctx.strokeStyle = '#0f766e';
+                                ctx.fillStyle = '#0f766e';
+                                ctx.lineWidth = 2;
+                                ctx.beginPath();
+                                ctx.moveTo(x1, yArrow);
+                                ctx.lineTo(x2, yArrow);
+                                ctx.stroke();
+                                vm.drawArrowHead(ctx, x1, yArrow, x2, yArrow);
+                                vm.drawArrowHead(ctx, x2, yArrow, x1, yArrow);
+                                ctx.fillText('λ = ' + guide.wavelength + ' cm', (x1 + x2) / 2, yArrow - 16);
+                            }
+
+                            ctx.restore();
+                        }
+                    };
+
+                    this.myChart = Vue.markRaw(new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            datasets: [
+                                {
+                                    label: 'Li độ u (cm)',
+                                    data: this.generateWaveData(),
+                                    parsing: false,
+                                    borderColor: 'rgba(37, 99, 235, 1)',
+                                    backgroundColor: 'rgba(37, 99, 235, 0.06)',
+                                    borderWidth: 3,
+                                    fill: true,
+                                    tension: 0.25,
+                                    pointRadius: 0
+                                },
+                                {
+                                    type: 'scatter',
+                                    label: 'Đỉnh sóng',
+                                    data: [this.getCrestInfo()],
+                                    parsing: false,
+                                    pointRadius: 6,
+                                    pointHoverRadius: 6,
+                                    pointBackgroundColor: '#dc2626',
+                                    pointBorderColor: '#ffffff',
+                                    pointBorderWidth: 2,
+                                    showLine: false
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: false,
+                            normalized: true,
+                            scales: {
+                                x: {
+                                    type: 'linear',
+                                    min: 0,
+                                    max: 150,
+                                    title: { display: true, text: 'Khoảng cách x (cm)', font: { size: 14, weight: 'bold' } },
+                                    ticks: { maxTicksLimit: 8 },
+                                    grid: { display: false }
+                                },
+                                y: {
+                                    min: -12,
+                                    max: 12,
+                                    title: { display: true, text: 'Li độ u (cm)', font: { size: 14, weight: 'bold' } },
+                                    ticks: { stepSize: 4 },
+                                    grid: {
+                                        color: (context) => context.tick.value === 0 ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.06)',
+                                        lineWidth: (context) => context.tick.value === 0 ? 2 : 1
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { enabled: false }
+                            },
+                            interaction: { intersect: false }
+                        },
+                        plugins: [waveGuidePlugin]
+                    }));
+
+                    this.updateWaveChart();
+                    setTimeout(() => {
+                        if (this.myChart) this.myChart.resize();
+                    }, 50);
+                },
+
+                updateWaveChart() {
+                    if (!this.myChart) {
+                        return;
+                    }
+                    this.myChart.data.datasets[0].data = this.generateWaveData();
+                    this.myChart.data.datasets[1].data = [this.getCrestInfo()];
+                    this.myChart.update('none');
+                },
+
+                drawArrowHead(ctx, fromX, fromY, toX, toY) {
+                    const headLength = 8;
+                    const angle = Math.atan2(toY - fromY, toX - fromX);
+                    ctx.beginPath();
+                    ctx.moveTo(fromX, fromY);
+                    ctx.lineTo(fromX + headLength * Math.cos(angle - Math.PI / 6), fromY + headLength * Math.sin(angle - Math.PI / 6));
+                    ctx.lineTo(fromX + headLength * Math.cos(angle + Math.PI / 6), fromY + headLength * Math.sin(angle + Math.PI / 6));
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+        });
+
+        app.mount('#app');
+    </script>
+</body>
+</html>
